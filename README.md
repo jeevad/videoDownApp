@@ -34,6 +34,9 @@ app/
     video_downloader.py   yt-dlp download logic shared by the download routes
   static/             Frontend served at /ui (index.html, style.css, app.js)
 desktop.py            Desktop entry point (pywebview window + background server)
+api/
+  index.py            Vercel serverless entrypoint (re-exports app.main:app)
+vercel.json           Vercel routing/function config
 ```
 
 ## Running
@@ -67,6 +70,7 @@ The same FastAPI app can run inside a native desktop window via [pywebview](http
 ### Run without packaging
 
 ```powershell
+venv\Scripts\python.exe -m pip install -r requirements-desktop.txt
 venv\Scripts\python.exe desktop.py
 ```
 
@@ -87,3 +91,18 @@ This opens a window loading the local UI. A free port is picked automatically ea
    ```
 
 3. The packaged app is at `dist\VideoDownloader\VideoDownloader.exe` — it can be copied/shared and run without Python installed on the target machine.
+
+## Deploying to Vercel
+
+The app deploys as a Vercel serverless Python function via `api/index.py`, which re-exports `app.main:app`. `vercel.json` routes every request to that function and sets a 60s execution timeout.
+
+```powershell
+npm install -g vercel   # one-time
+vercel login            # one-time, opens a browser
+vercel                  # deploy a preview
+vercel --prod           # deploy to production
+```
+
+Only `requirements.txt` (fastapi, uvicorn, yt-dlp) is installed for the deployment — `pywebview` (desktop-only, in `requirements-desktop.txt`) is intentionally excluded.
+
+**Known limitation:** Vercel serverless functions cap response payloads at roughly 4.5 MB and have an execution time limit. The hello-world, health check, and UI routes work normally, but `/download/facebook` and `/download/youtube` will only succeed for very short/small clips — larger videos will fail or time out. This is a platform constraint, not a bug; downloading larger videos should be done via the local server or the desktop app.
